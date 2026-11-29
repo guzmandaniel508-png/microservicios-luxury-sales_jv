@@ -1,0 +1,94 @@
+version: "3.8"
+
+services:
+  eureka-server:
+    image: luxury-sales/eureka-server:latest
+    ports:
+      - "8761:8761"
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  api-gateway:
+    image: luxury-sales/api-gateway:latest
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-usuario:
+    image: luxury-sales/ms-usuario:latest
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      ORACLE_WALLET_LOCATION: /app/wallet
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-producto:
+    image: luxury-sales/ms-producto:latest
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      ORACLE_WALLET_LOCATION: /app/wallet
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  ms-pagos:
+    image: luxury-sales/ms-pagos:latest
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      ORACLE_WALLET_LOCATION: /app/wallet
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-ventas:
+    image: luxury-sales/ms-ventas:latest
+    environment:
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
+      ORACLE_WALLET_LOCATION: /app/wallet
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    networks:
+      - luxury-overlay
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+networks:
+  luxury-overlay:
+    driver: overlay
+    attachable: true
