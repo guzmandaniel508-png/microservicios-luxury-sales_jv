@@ -1,0 +1,35 @@
+name: CI/CD Luxury Sales Microservices
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-and-verify:
+    name: Build Maven & Docker Compose Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Compilar y empaquetar microservicios con Maven
+        run: |
+          for dir in eureka-server api-gateway ms-usuario ms-producto ms-pagos ms-ventas; do
+            if [ -f "$dir/pom.xml" ]; then
+              echo "=== Compilando $dir ==="
+              mvn -f "$dir/pom.xml" clean package -DskipTests
+            fi
+          done
+
+      - name: Validar sintaxis de Docker Compose
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          echo "Validacion de infraestructura completada."
