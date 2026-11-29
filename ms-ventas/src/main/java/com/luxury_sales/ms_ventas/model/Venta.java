@@ -17,6 +17,7 @@ public class Venta {
     private Long usuarioId;
     private Integer cantidad;
     private Double total;
+    private String metodoPago;
     private String estadoPago;
     private LocalDateTime fechaVenta;
 

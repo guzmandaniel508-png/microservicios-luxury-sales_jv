@@ -1,0 +1,133 @@
+services:
+  eureka-server:
+    build:
+      context: ./eureka-server
+    image: luxury-sales/eureka-server:latest
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - luxury-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health || wget -qO- http://localhost:8761/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  ms-usuario:
+    build:
+      context: ./ms-usuario
+    image: luxury-sales/ms-usuario:latest
+    container_name: ms-usuario
+    environment:
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@y9yihlwya0utl6x4_medium?TNS_ADMIN=/app/wallet}
+      DB_USERNAME: ${DB_USERNAME:-ADMIN}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - luxury-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  ms-producto:
+    build:
+      context: ./ms-producto
+    image: luxury-sales/ms-producto:latest
+    container_name: ms-producto
+    environment:
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@y9yihlwya0utl6x4_medium?TNS_ADMIN=/app/wallet}
+      DB_USERNAME: ${DB_USERNAME:-ADMIN}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - luxury-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  ms-pagos:
+    build:
+      context: ./ms-pagos
+    image: luxury-sales/ms-pagos:latest
+    container_name: ms-pagos
+    environment:
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@y9yihlwya0utl6x4_medium?TNS_ADMIN=/app/wallet}
+      DB_USERNAME: ${DB_USERNAME:-ADMIN}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      MS_PRODUCTO_URL: http://ms-producto:8082
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - luxury-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  ms-ventas:
+    build:
+      context: ./ms-ventas
+    image: luxury-sales/ms-ventas:latest
+    container_name: ms-ventas
+    environment:
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@y9yihlwya0utl6x4_medium?TNS_ADMIN=/app/wallet}
+      DB_USERNAME: ${DB_USERNAME:-ADMIN}
+      DB_PASSWORD: ${DB_PASSWORD}
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      MS_PRODUCTO_URL: http://ms-producto:8082
+      MS_USUARIO_URL: http://ms-usuario:8081
+      MS_PAGOS_URL: http://ms-pagos:8084
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - luxury-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    image: luxury-sales/api-gateway:latest
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - luxury-net
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+networks:
+  luxury-net:
+    driver: bridge

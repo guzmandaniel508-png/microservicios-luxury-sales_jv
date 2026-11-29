@@ -10,6 +10,7 @@ public class VentaResponseDTO {
     private Long usuarioId;
     private Integer cantidad;
     private Double total;
+    private String metodoPago;
     private String estadoPago;
     private LocalDateTime fechaVenta;
     private String mensaje;

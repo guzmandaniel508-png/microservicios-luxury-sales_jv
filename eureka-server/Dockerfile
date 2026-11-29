@@ -1,24 +1,15 @@
-# ==========================
-# Etapa 1: Compilación
-# ==========================
-FROM maven:3.9.9-eclipse-temurin-21 AS builder
-
+FROM maven:3.9.9-eclipse-temurin-17-alpine AS builder
 WORKDIR /app
+COPY pom.xml .
+RUN mvn dependency:go-offline -B
+COPY src ./src
+RUN mvn clean package -DskipTests -B
 
-COPY . .
-
-RUN mvn clean package -DskipTests
-
-# ==========================
-# Etapa 2: Ejecución
-# ==========================
-FROM eclipse-temurin:21-jdk
-
+FROM eclipse-temurin:17-jre-alpine
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
 WORKDIR /app
-
 COPY --from=builder /app/target/*.jar app.jar
-
-# Cambiamos al puerto estándar de Eureka Server
+RUN chown -R appuser:appgroup /app
+USER appuser
 EXPOSE 8761
-
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

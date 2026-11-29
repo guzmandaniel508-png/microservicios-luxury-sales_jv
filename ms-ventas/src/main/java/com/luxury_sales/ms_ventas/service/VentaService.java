@@ -22,17 +22,14 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor // Lombok genera automáticamente el constructor para los campos 'final'
+@RequiredArgsConstructor
 public class VentaService {
 
-    // Al declararlos como 'final', Lombok los inyecta automáticamente.
-    // Los nombres de las variables coinciden exactamente con tus @Beans configurados.
     private final VentaRepository ventaRepository;
     private final WebClient productoWebClient;
     private final WebClient usuarioWebClient;
     private final WebClient pagosWebClient;
 
-    // --- MAPEO DE ENTIDAD A RESPONSE DTO ---
     private VentaResponseDTO mapToDTO(Venta venta) {
         VentaResponseDTO dto = new VentaResponseDTO();
         dto.setId(venta.getId());
@@ -40,13 +37,48 @@ public class VentaService {
         dto.setUsuarioId(venta.getUsuarioId());
         dto.setCantidad(venta.getCantidad());
         dto.setTotal(venta.getTotal());
+        dto.setMetodoPago(venta.getMetodoPago());
         dto.setEstadoPago(venta.getEstadoPago());
         dto.setFechaVenta(venta.getFechaVenta());
         dto.setMensaje("Operacion exitosa.");
         return dto;
     }
 
-    // --- MÉTODOS DE NEGOCIO ---
+    private UsuarioResponseDTO validarUsuario(Long usuarioId) {
+        try {
+            UsuarioResponseDTO usuario = usuarioWebClient.get()
+                    .uri("/api/usuarios/" + usuarioId)
+                    .retrieve()
+                    .bodyToMono(UsuarioResponseDTO.class)
+                    .block();
+            if (usuario == null) {
+                throw new RuntimeException("Usuario no encontrado.");
+            }
+            return usuario;
+        } catch (WebClientResponseException e) {
+            throw new RuntimeException("Usuario " + usuarioId + " no encontrado.");
+        } catch (Exception e) {
+            throw new RuntimeException("ms-usuario no disponible.");
+        }
+    }
+
+    private ProductoResponseDTO validarProducto(Long productoId) {
+        try {
+            ProductoResponseDTO producto = productoWebClient.get()
+                    .uri("/api/productos/" + productoId)
+                    .retrieve()
+                    .bodyToMono(ProductoResponseDTO.class)
+                    .block();
+            if (producto == null) {
+                throw new RuntimeException("Producto no encontrado.");
+            }
+            return producto;
+        } catch (WebClientResponseException e) {
+            throw new RuntimeException("Producto " + productoId + " no encontrado.");
+        } catch (Exception e) {
+            throw new RuntimeException("ms-producto no disponible.");
+        }
+    }
 
     public List<VentaResponseDTO> obtenerTodas() {
         return ventaRepository.findAll()
@@ -61,48 +93,12 @@ public class VentaService {
     }
 
     public VentaResponseDTO registrarVenta(VentaRequestDTO requestDTO) {
-        // 1. Validar usuario en ms-usuario
-        UsuarioResponseDTO usuario;
-        try {
-            usuario = usuarioWebClient.get()
-                    .uri("/api/usuarios/" + requestDTO.getUsuarioId())
-                    .retrieve()
-                    .bodyToMono(UsuarioResponseDTO.class)
-                    .block();
-        } catch (WebClientResponseException e) {
-            throw new RuntimeException("Usuario " + requestDTO.getUsuarioId() + " no encontrado.");
-        } catch (Exception e) {
-            throw new RuntimeException("ms-usuario no disponible en puerto 8081.");
-        }
+        validarUsuario(requestDTO.getUsuarioId());
+        ProductoResponseDTO producto = validarProducto(requestDTO.getProductoId());
 
-        if (usuario == null) {
-            throw new RuntimeException("Usuario no encontrado.");
-        }
-
-        // 2. Validar producto en ms-producto y obtener precio
-        ProductoResponseDTO producto;
-        try {
-            producto = productoWebClient.get()
-                    .uri("/api/productos/" + requestDTO.getProductoId())
-                    .retrieve()
-                    .bodyToMono(ProductoResponseDTO.class)
-                    .block();
-        } catch (WebClientResponseException e) {
-            throw new RuntimeException("Producto " + requestDTO.getProductoId() + " no encontrado.");
-        } catch (Exception e) {
-            throw new RuntimeException("ms-producto no disponible en puerto 8082.");
-        }
-
-        if (producto == null) {
-            throw new RuntimeException("Producto no encontrado.");
-        }
-
-        // 3. Calcular total
         Double precio = Double.parseDouble(producto.getPrecio());
         Double totalCalculado = precio * requestDTO.getCantidad();
-        
 
-        // 4. Procesar pago en ms-pagos
         PagoRequestDTO pagoRequest = new PagoRequestDTO();
         pagoRequest.setProductoId(requestDTO.getProductoId());
         pagoRequest.setCantidad(requestDTO.getCantidad());
@@ -119,19 +115,20 @@ public class VentaService {
         } catch (WebClientResponseException e) {
             throw new RuntimeException("Error al procesar el pago.");
         } catch (Exception e) {
-            throw new RuntimeException("ms-pagos no disponible en puerto 8084.");
+            throw new RuntimeException("ms-pagos no disponible.");
         }
 
         if (pagoResponse == null) {
             throw new RuntimeException("El pago no pudo ser procesado.");
         }
 
-        // 5. Guardar venta
         Venta venta = new Venta();
         venta.setProductoId(requestDTO.getProductoId());
         venta.setUsuarioId(requestDTO.getUsuarioId());
         venta.setCantidad(requestDTO.getCantidad());
         venta.setTotal(totalCalculado);
+        venta.setMetodoPago(requestDTO.getMetodoPago());
+        venta.setMetodoPago(pagoResponse.getMetodoPago() != null ? pagoResponse.getMetodoPago() : requestDTO.getMetodoPago());
         venta.setEstadoPago("APROBADO");
 
         return mapToDTO(ventaRepository.save(venta));
@@ -141,10 +138,18 @@ public class VentaService {
         Venta venta = ventaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Venta " + id + " no encontrada."));
 
+        validarUsuario(requestDTO.getUsuarioId());
+        ProductoResponseDTO producto = validarProducto(requestDTO.getProductoId());
+
+        Double precio = Double.parseDouble(producto.getPrecio());
+        Double totalRecalculado = precio * requestDTO.getCantidad();
+
         venta.setProductoId(requestDTO.getProductoId());
         venta.setUsuarioId(requestDTO.getUsuarioId());
         venta.setCantidad(requestDTO.getCantidad());
-        venta.setEstadoPago(requestDTO.getMetodoPago());
+        venta.setTotal(totalRecalculado);
+        venta.setMetodoPago(requestDTO.getMetodoPago());
+        venta.setEstadoPago("ACTUALIZADO");
 
         return mapToDTO(ventaRepository.save(venta));
     }
