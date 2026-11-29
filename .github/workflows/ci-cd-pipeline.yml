@@ -7,7 +7,7 @@ on:
 
 jobs:
   build-and-verify:
-    name: Build Maven & Docker Compose Validation
+    name: Build Maven & Docker Infrastructure Validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout del repositorio
@@ -22,14 +22,24 @@ jobs:
 
       - name: Compilar y empaquetar microservicios con Maven
         run: |
-          for dir in eureka-server api-gateway ms-usuario ms-producto ms-pagos ms-ventas; do
-            if [ -f "$dir/pom.xml" ]; then
-              echo "=== Compilando $dir ==="
-              mvn -f "$dir/pom.xml" clean package -DskipTests
-            fi
+          find . -maxdepth 2 -name "pom.xml" | while read pom; do
+            echo "=== Compilando $pom ==="
+            mvn -f "$pom" clean package -DskipTests
           done
 
-      - name: Validar sintaxis de Docker Compose
+      - name: Validar archivos Docker y estructura de despliegue
+        env:
+          DB_URL: "jdbc:oracle:thin:@dummy"
+          DB_USERNAME: "dummy_user"
+          DB_PASSWORD: "dummy_password"
+          SPRING_DATASOURCE_URL: "jdbc:oracle:thin:@dummy"
+          SPRING_DATASOURCE_USERNAME: "dummy_user"
+          SPRING_DATASOURCE_PASSWORD: "dummy_password"
         run: |
-          docker compose -f docker-compose.yml config --quiet
+          touch .env
+          if [ -f "docker-compose.yml" ]; then
+            docker compose -f docker-compose.yml config --quiet
+            echo "docker-compose.yml validado correctamente."
+          fi
+          find . -maxdepth 2 -name "Dockerfile" -exec echo "Dockerfile encontrado: {}" \;
           echo "Validacion de infraestructura completada."
