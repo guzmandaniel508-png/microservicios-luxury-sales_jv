@@ -1,0 +1,98 @@
+version: '3.8'
+
+services:
+  eureka-server:
+    image: luxury-sales/eureka-server:latest
+    build:
+      context: ./eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  api-gateway:
+    image: luxury-sales/api-gateway:latest
+    build:
+      context: ./api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-usuario:
+    image: luxury-sales/ms-usuario:latest
+    build:
+      context: ./ms-usuario
+    env_file:
+      - .env
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-producto:
+    image: luxury-sales/ms-producto:latest
+    build:
+      context: ./ms-producto
+    env_file:
+      - .env
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: on-failure
+
+  ms-pagos:
+    image: luxury-sales/ms-pagos:latest
+    build:
+      context: ./ms-pagos
+    env_file:
+      - .env
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+  ms-ventas:
+    image: luxury-sales/ms-ventas:latest
+    build:
+      context: ./ms-ventas
+    env_file:
+      - .env
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    networks:
+      - luxury-net
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
+networks:
+  luxury-net:
+    driver: overlay
+    attachable: true
